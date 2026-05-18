@@ -1,0 +1,54 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  color-scheme: light;
+}
+
+html,
+body {
+  background: theme("colors.ink.50");
+  color: theme("colors.ink.900");
+  min-height: 100%;
+}
+
+body {
+  font-feature-settings: "ss01", "cv11";
+}
+
+/* Subtle hover for buttons */
+button:not(:disabled) {
+  transition: transform 80ms ease, background-color 120ms ease, border-color 120ms ease,
+    color 120ms ease, box-shadow 120ms ease;
+}
+
+button:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+/* Reusable card */
+.cg-card {
+  @apply rounded-2xl bg-white border border-ink-200/70 shadow-card;
+}
+
+.cg-btn {
+  @apply inline-flex items-center justify-center px-4 py-2 rounded-lg font-medium text-sm;
+}
+.cg-btn-primary {
+  @apply cg-btn bg-accent text-white hover:bg-accent-hover;
+}
+.cg-btn-secondary {
+  @apply cg-btn bg-white border border-ink-200 text-ink-800 hover:bg-ink-100;
+}
+.cg-btn-ghost {
+  @apply cg-btn text-ink-600 hover:bg-ink-100;
+}
+.cg-btn-danger {
+  @apply cg-btn bg-danger text-white hover:bg-red-700;
+}
+
+/* Game stage backdrop */
+.cg-stage {
+  background: radial-gradient(circle at 50% 30%, #1e1e2a 0%, #0d0d14 70%);
+}

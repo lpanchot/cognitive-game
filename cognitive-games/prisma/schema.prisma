@@ -1,0 +1,181 @@
+// Prisma schema for Cognitive Games You Can Play When Bored
+// Data models follow PRD §16. Money values are stored in cents (integers).
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  // SQLite for local dev. For production, swap to postgresql and
+  // run `prisma db push` against your DATABASE_URL.
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// -----------------------------------------------------------------------------
+// Users + auth
+// -----------------------------------------------------------------------------
+
+model User {
+  id            String   @id @default(cuid())
+  email         String   @unique
+  username      String   @unique
+  displayName   String?
+  avatarUrl     String?
+  emailVerified Boolean  @default(false)
+  role          String   @default("user") // "user" | "admin"
+  isBanned      Boolean  @default(false)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  payments         Payment[]
+  attemptBalances  AttemptBalance[]
+  gameAttempts     GameAttempt[]
+  leaderboardEntries LeaderboardEntry[]
+  sessions         Session[]
+}
+
+model Session {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+}
+
+model Otp {
+  id        String    @id @default(cuid())
+  email     String
+  codeHash  String
+  expiresAt DateTime
+  usedAt    DateTime?
+  attempts  Int       @default(0)
+  createdAt DateTime  @default(now())
+
+  @@index([email, createdAt])
+}
+
+// -----------------------------------------------------------------------------
+// Payments
+// -----------------------------------------------------------------------------
+
+model Payment {
+  id                    String   @id @default(cuid())
+  userId                String
+  user                  User     @relation(fields: [userId], references: [id])
+  stripePaymentIntentId String?  @unique
+  stripeSessionId       String?  @unique
+  amount                Int      // cents, expected 100
+  currency              String   @default("usd")
+  status                String   // "pending" | "succeeded" | "failed" | "canceled"
+  gameType              String   // "reaction_time" | "shape_sorting"
+  platformFee           Int      // cents, expected 70
+  potContribution       Int      // cents, expected 30
+  attemptsGranted       Int      @default(5)
+  competitionMonth      String   // "YYYY-MM"
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+
+  @@index([userId, gameType])
+  @@index([status, createdAt])
+}
+
+// -----------------------------------------------------------------------------
+// Attempts
+// -----------------------------------------------------------------------------
+
+model AttemptBalance {
+  id                String   @id @default(cuid())
+  userId            String
+  user              User     @relation(fields: [userId], references: [id])
+  gameType          String   // "reaction_time" | "shape_sorting"
+  attemptsRemaining Int      @default(0)
+  competitionMonth  String   // "YYYY-MM"
+  updatedAt         DateTime @updatedAt
+  createdAt         DateTime @default(now())
+
+  @@unique([userId, gameType, competitionMonth])
+}
+
+model GameAttempt {
+  id               String   @id @default(cuid())
+  userId           String?
+  user             User?    @relation(fields: [userId], references: [id])
+  gameType         String   // "reaction_time" | "shape_sorting"
+  mode             String   // "free" | "competitive"
+  score            Int      // ms or adjusted-time in ms
+  rawTime          Int?     // shape sorting raw time in ms
+  mistakes         Int?     // shape sorting mistakes
+  isValid          Boolean  @default(true)
+  invalidReason    String?
+  sessionToken     String?  // anti-cheat: ties to a server-issued session
+  startedAt        DateTime?
+  endedAt          DateTime?
+  competitionMonth String   // "YYYY-MM"
+  createdAt        DateTime @default(now())
+
+  @@index([gameType, competitionMonth, score])
+  @@index([userId, gameType, competitionMonth])
+}
+
+// Materialized "best of" per user/game/month for fast leaderboard reads.
+model LeaderboardEntry {
+  id               String   @id @default(cuid())
+  userId           String
+  user             User     @relation(fields: [userId], references: [id])
+  username         String
+  gameType         String
+  competitionMonth String
+  bestScore        Int
+  rawTime          Int?
+  mistakes         Int?
+  attemptsUsed     Int      @default(1)
+  achievedAt       DateTime @default(now())
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  @@unique([userId, gameType, competitionMonth])
+  @@index([gameType, competitionMonth, bestScore])
+}
+
+// -----------------------------------------------------------------------------
+// Monthly pots
+// -----------------------------------------------------------------------------
+
+model MonthlyPot {
+  id               String    @id @default(cuid())
+  gameType         String    // "reaction_time" | "shape_sorting"
+  competitionMonth String    // "YYYY-MM"
+  grossRevenue     Int       @default(0) // cents
+  platformFees     Int       @default(0) // cents
+  prizeAmount      Int       @default(0) // cents
+  paidEntries      Int       @default(0)
+  status           String    @default("active") // "active" | "finalized" | "paid"
+  winnerUserId     String?
+  winnerPaidAt     DateTime?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  @@unique([gameType, competitionMonth])
+}
+
+// -----------------------------------------------------------------------------
+// Banners
+// -----------------------------------------------------------------------------
+
+model AdvertisementBanner {
+  id                   String   @id @default(cuid())
+  slot                 String   // "top" | "middle" | "bottom"
+  imageUrl             String
+  mobileImageUrl       String?
+  destinationUrl       String?
+  altText              String?
+  isActive             Boolean  @default(false)
+  uploadedByAdminEmail String
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+
+  @@index([slot, isActive])
+}
